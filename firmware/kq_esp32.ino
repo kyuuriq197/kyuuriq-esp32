@@ -2,16 +2,30 @@
 #include <WebServer.h>
 #include <ArduinoOTA.h>
 #include <Preferences.h>
+
+#if __has_include("secrets.h")
 #include "secrets.h"
+#endif
+
+#ifndef WIFI_SSID
+#define WIFI_SSID ""
+#endif
+
+#ifndef WIFI_PASSWORD
+#define WIFI_PASSWORD ""
+#endif
+
 #include "src/config.h"
 #include "src/core/mainmenu.h"
 #include "src/core/webmenu.h"
 #include "src/core/wifisetup.h"
 #include "src/core/improvsetup.h"
+#include "src/core/leds.h"
+#include "src/core/mqtt.h"
 
 
 // ============================================================
-// KYUURIQ ESP v0.5.3
+// KYUURIQ ESP v0.6.0
 // ESP32-WROOM-32
 // ============================================================
 
@@ -1216,6 +1230,10 @@ button:active {
     <a href="/menu" style="color:#65d6a6;text-decoration:none;font-weight:600">
       Open Web Menu &rarr;
     </a>
+    &nbsp;·&nbsp;
+    <a href="/leds" style="color:#65d6a6;text-decoration:none;font-weight:600">
+      4 LEDs &rarr;
+    </a>
   </p>
 
 </div>
@@ -1475,7 +1493,7 @@ button:active {
     </span>
 
     <span class="system-value">
-      v0.5.3
+      v0.6.0
     </span>
 
   </div>
@@ -1485,7 +1503,7 @@ button:active {
 
 <div class="footer">
 
-  KYUURIQ ESP · LOCAL · v0.5.3
+  KYUURIQ ESP · LOCAL · v0.6.0
 
 </div>
 
@@ -1977,7 +1995,7 @@ void handleCommand(
     Serial.println();
 
     Serial.println(
-      "KYUURIQ ESP v0.5.3"
+      "KYUURIQ ESP v0.6.0"
     );
 
 
@@ -2252,7 +2270,7 @@ void setup() {
 
 
   Serial.println(
-    "        KYUURIQ ESP v0.5.3"
+    "        KYUURIQ ESP v0.6.0"
   );
 
 
@@ -2274,6 +2292,13 @@ void setup() {
   // ==========================================================
 
   loadSettings();
+
+
+  // ==========================================================
+  // FOUR LED CHANNELS
+  // ==========================================================
+
+  ledsBegin();
 
 
   // ==========================================================
@@ -2323,6 +2348,17 @@ void setup() {
 
     wifiSsid = WIFI_SSID;
     wifiPass = WIFI_PASSWORD;
+
+  }
+
+
+  if (wifiSsid.length() == 0) {
+
+    Serial.println(
+      "No Wi-Fi credentials. Starting setup portal..."
+    );
+
+    wifiSetupPortal();
 
   }
 
@@ -2429,6 +2465,10 @@ void setup() {
 
     webMenuBegin(server);
 
+    ledsWebBegin(server);
+
+    mqttBegin();
+
 
     server.begin();
 
@@ -2509,6 +2549,13 @@ void loop() {
     ArduinoOTA.handle();
 
   }
+
+
+  // ==========================================================
+  // MQTT BRIDGE
+  // ==========================================================
+
+  mqttLoop();
 
 
   // ==========================================================

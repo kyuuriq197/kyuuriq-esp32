@@ -32,7 +32,7 @@ static String htmlOpen(const String& title) {
 }
 
 static String htmlClose() {
-  return F("<p style=\"margin-top:22px\"><a class=\"back\" href=\"/menu\">&larr; Menu</a> · <a class=\"back\" href=\"/\">LED UI</a></p></div></body></html>");
+  return F("<p style=\"margin-top:22px\"><a class=\"back\" href=\"/menu\">&larr; Menu</a> · <a class=\"back\" href=\"/\">LED UI</a> · <a class=\"back\" href=\"/leds\">4 LEDs</a></p></div></body></html>");
 }
 
 static void handleMenuRoot() {

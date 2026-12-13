@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KQ ESP · Remote LED Control</title>
+<meta name="description" content="Управление четырьмя светодиодами ESP32 через GitHub Pages и MQTT.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #06080d;
+    --panel: #111722;
+    --panel-2: #161e2c;
+    --line: #263044;
+    --line-2: #354158;
+    --text: #f5f7fa;
+    --muted: #8b98ac;
+    --accent: #65d6a6;
+    --accent-dark: #052015;
+    --danger: #ff7a7a;
+  }
+
+  body {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    background: radial-gradient(circle at top, #172033 0%, #0b0f17 45%, var(--bg) 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 28px 16px 48px;
+  }
+
+  .wrap { width: min(880px, 100%); margin: auto; }
+
+  header { margin-bottom: 22px; }
+
+  .eyebrow {
+    display: inline-block;
+    padding: 6px 11px;
+    border: 1px solid #303b4f;
+    border-radius: 999px;
+    color: #9fb2cc;
+    font-size: 12px;
+    letter-spacing: .4px;
+    background: rgba(255,255,255,.03);
+    margin-bottom: 16px;
+  }
+
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  h1 { font-size: clamp(34px, 7vw, 54px); letter-spacing: -2px; line-height: 1.05; }
+  h1 span { color: var(--accent); }
+
+  .sub { color: var(--muted); margin-top: 10px; line-height: 1.55; font-size: 15px; max-width: 620px; }
+
+  .badge {
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.ok { border-color: rgba(101,214,166,.35); color: var(--accent); background: rgba(101,214,166,.07); }
+  .badge.bad { border-color: rgba(255,122,122,.35); color: var(--danger); background: rgba(255,122,122,.07); }
+
+  .status-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(17,23,34,.75);
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #5b6a82; }
+  .pill.ok { border-color: rgba(101,214,166,.3); color: var(--text); }
+  .pill.ok .dot { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .pill.bad { border-color: rgba(255,122,122,.3); color: var(--text); }
+  .pill.bad .dot { background: var(--danger); box-shadow: 0 0 10px rgba(255,122,122,.7); }
+
+  .reconnect {
+    margin-left: auto;
+    padding: 9px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--line-2);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .reconnect:hover { border-color: var(--accent); color: var(--text); }
+
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+
+  .led-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 20px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: linear-gradient(160deg, rgba(22,30,44,.95), rgba(14,19,29,.95));
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform .18s, border-color .18s, box-shadow .18s, background .18s;
+    box-shadow: 0 18px 50px rgba(0,0,0,.18);
+  }
+  .led-card:hover { transform: translateY(-2px); border-color: #3a4a63; }
+  .led-card:active { transform: translateY(0); }
+  .led-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .led-card.on {
+    border-color: rgba(101,214,166,.75);
+    background: linear-gradient(160deg, rgba(101,214,166,.16), rgba(14,19,29,.95) 62%);
+    box-shadow: 0 0 34px rgba(101,214,166,.13), 0 18px 50px rgba(0,0,0,.2);
+  }
+
+  .led-top { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .led-dot { width: 14px; height: 14px; border-radius: 50%; background: #2a3446; transition: .18s; }
+  .led-card.on .led-dot { background: var(--accent); box-shadow: 0 0 16px var(--accent); }
+
+  .led-state { font-size: 11px; font-weight: 800; letter-spacing: 1.4px; color: var(--muted); }
+  .led-card.on .led-state { color: var(--accent); }
+
+  .led-name { font-size: 20px; font-weight: 700; }
+  .led-pin { color: var(--muted); font-size: 13px; }
+
+  .switch {
+    margin-top: 18px;
+    width: 46px;
+    height: 26px;
+    border-radius: 999px;
+    background: #232d3e;
+    padding: 3px;
+    transition: .18s;
+  }
+  .switch span {
+    display: block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #7c8aa0;
+    transition: .18s;
+  }
+  .led-card.on .switch { background: var(--accent); }
+  .led-card.on .switch span { transform: translateX(20px); background: var(--accent-dark); }
+
+  .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .action {
+    flex: 1;
+    min-width: 160px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--line-2);
+    background: var(--panel-2);
+    color: var(--text);
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+    transition: .18s;
+  }
+  .action:hover { border-color: var(--accent); }
+  .action.primary { background: var(--accent); color: var(--accent-dark); border-color: var(--accent); }
+  .action:disabled { opacity: .45; cursor: not-allowed; }
+
+  .meta {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 18px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(17,23,34,.6);
+  }
+  @media (max-width: 620px) { .meta { grid-template-columns: repeat(2, 1fr); } }
+  .meta-item .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+  .meta-item .v { margin-top: 5px; font-size: 14px; font-weight: 650; word-break: break-word; }
+
+  details {
+    margin-top: 16px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(17,23,34,.55);
+    padding: 14px 16px;
+  }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; }
+  summary:hover { color: var(--text); }
+
+  .settings { margin-top: 14px; display: grid; gap: 12px; }
+  .field label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .field input {
+    width: 100%;
+    padding: 11px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: #0b0f17;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+  }
+  .field input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  .settings-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .settings-actions button {
+    padding: 10px 13px;
+    border-radius: 9px;
+    border: 1px solid var(--line-2);
+    background: var(--panel-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .settings-actions button.primary { background: var(--accent); color: var(--accent-dark); border-color: var(--accent); font-weight: 700; }
+  .note { color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+  footer { margin-top: 24px; display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%) translateY(20px);
+    background: #1b2434;
+    border: 1px solid var(--line-2);
+    color: var(--text);
+    padding: 11px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: .2s;
+    max-width: 90vw;
+    text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">KQ ESP · GitHub Pages · MQTT</div>
+    <div class="title-row">
+      <h1>KQ <span>Remote</span></h1>
+      <div class="badge" id="brokerBadge">MQTT: подключение…</div>
+    </div>
+    <p class="sub">
+      Четыре LED-канала на ESP32-WROOM-32. Команды идут через MQTT-брокер,
+      поэтому страница работает с телефона из любой сети.
+    </p>
+  </header>
+
+  <div class="status-row">
+    <div class="pill" id="brokerPill"><span class="dot"></span><span id="brokerText">Брокер: подключение…</span></div>
+    <div class="pill" id="devicePill"><span class="dot"></span><span id="deviceText">ESP32: ожидание…</span></div>
+    <button class="reconnect" id="reconnectBtn" type="button">Переподключить</button>
+  </div>
+
+  <main class="grid" id="grid"></main>
+
+  <div class="actions">
+    <button class="action primary" id="allOn" type="button">Все включить</button>
+    <button class="action" id="allOff" type="button">Все выключить</button>
+  </div>
+
+  <div class="meta">
+    <div class="meta-item"><div class="k">Сигнал</div><div class="v" id="metaRssi">—</div></div>
+    <div class="meta-item"><div class="k">Uptime</div><div class="v" id="metaUptime">—</div></div>
+    <div class="meta-item"><div class="k">Прошивка</div><div class="v" id="metaFw">—</div></div>
+    <div class="meta-item"><div class="k">Обновлено</div><div class="v" id="metaUpdated">—</div></div>
+  </div>
+
+  <details>
+    <summary>Настройки подключения</summary>
+    <div class="settings">
+      <div class="field">
+        <label for="brokerInput">MQTT broker (WebSocket URL)</label>
+        <input id="brokerInput" type="text" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="topicInput">Topic prefix (должен совпадать с прошивкой)</label>
+        <input id="topicInput" type="text" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="settings-actions">
+        <button class="primary" id="saveSettings" type="button">Сохранить и переподключиться</button>
+        <button id="resetSettings" type="button">Сбросить</button>
+      </div>
+      <p class="note">
+        Публичный брокер HiveMQ не требует регистрации, но топик виден в исходниках
+        репозитория. Для приватного управления используй свой брокер с логином и паролем.
+      </p>
+    </div>
+  </details>
+
+  <footer>
+    <a href="https://github.com/kyuuriq197/kyuuriq-esp32" target="_blank" rel="noopener">Репозиторий</a>
+    <a href="https://kyuuriq197.github.io/kyuuriq-esp32/flasher/" target="_blank" rel="noopener">Прошивальщик</a>
+    <a href="https://kyuuriq197.github.io/kyuuriq-esp32/" target="_blank" rel="noopener">Главная</a>
+  </footer>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const fallback = {
+    broker: "wss://broker.hivemq.com:8884/mqtt",
+    prefix: "kqesp/7c4e9a2f1b6d",
+    pins: [4, 13, 18, 19]
+  };
+  const cfg = Object.assign({}, fallback, window.KQ_CONFIG || {});
+  const pins = Array.isArray(cfg.pins) && cfg.pins.length === 4 ? cfg.pins : fallback.pins;
+
+  let brokerUrl = localStorage.getItem("kq-broker") || cfg.broker;
+  let prefix = localStorage.getItem("kq-prefix") || cfg.prefix;
+
+  let client = null;
+  let brokerConnected = false;
+  let deviceOnline = false;
+  let lastStateAt = 0;
+  let state = [false, false, false, false];
+
+  const grid = document.getElementById("grid");
+  const brokerBadge = document.getElementById("brokerBadge");
+  const brokerPill = document.getElementById("brokerPill");
+  const brokerText = document.getElementById("brokerText");
+  const devicePill = document.getElementById("devicePill");
+  const deviceText = document.getElementById("deviceText");
+  const metaRssi = document.getElementById("metaRssi");
+  const metaUptime = document.getElementById("metaUptime");
+  const metaFw = document.getElementById("metaFw");
+  const metaUpdated = document.getElementById("metaUpdated");
+  const toastEl = document.getElementById("toast");
+
+  let toastTimer = null;
+  function toast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3200);
+  }
+
+  function buildCards() {
+    grid.innerHTML = "";
+    pins.forEach((pin, i) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "led-card";
+      card.id = "card-" + i;
+      card.setAttribute("aria-pressed", "false");
+      card.innerHTML =
+        '<div class="led-top"><span class="led-dot"></span><span class="led-state">OFF</span></div>' +
+        '<div class="led-name">LED ' + (i + 1) + '</div>' +
+        '<div class="led-pin">GPIO ' + pin + '</div>' +
+        '<div class="switch"><span></span></div>';
+      card.addEventListener("click", () => toggle(i));
+      grid.appendChild(card);
+    });
+  }
+
+  function renderState() {
+    state.forEach((on, i) => {
+      const card = document.getElementById("card-" + i);
+      if (!card) return;
+      card.classList.toggle("on", on);
+      card.setAttribute("aria-pressed", on ? "true" : "false");
+      card.querySelector(".led-state").textContent = on ? "ON" : "OFF";
+    });
+  }
+
+  function setBroker(ok, label) {
+    brokerConnected = ok;
+    brokerPill.classList.toggle("ok", ok);
+    brokerPill.classList.toggle("bad", !ok);
+    brokerBadge.classList.toggle("ok", ok);
+    brokerBadge.classList.toggle("bad", !ok);
+    brokerBadge.textContent = ok ? "MQTT: online" : "MQTT: offline";
+    brokerText.textContent = "Брокер: " + (label || (ok ? "подключён" : "нет связи"));
+    updateButtons();
+  }
+
+  function setDevice(ok) {
+    deviceOnline = ok;
+    devicePill.classList.toggle("ok", ok);
+    devicePill.classList.toggle("bad", !ok);
+    deviceText.textContent = ok ? "ESP32: онлайн" : "ESP32: офлайн";
+    if (ok) lastStateAt = Date.now();
+    updateButtons();
+  }
+
+  function updateButtons() {
+    const canSend = brokerConnected && deviceOnline;
+    document.getElementById("allOn").disabled = !canSend;
+    document.getElementById("allOff").disabled = !canSend;
+  }
+
+  function formatUptime(seconds) {
+    if (typeof seconds !== "number" || seconds < 0) return "—";
+    const d = Math.floor(seconds / 86400);
+    const h = Math.floor((seconds % 86400) / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    if (d > 0) return d + "д " + h + "ч";
+    if (h > 0) return h + "ч " + m + "м";
+    return m + "м " + Math.floor(seconds % 60) + "с";
+  }
+
+  function onMessage(topic, payload) {
+    const text = payload.toString();
+
+    if (topic === prefix + "/online") {
+      const isOnline = text === "online";
+      setDevice(isOnline);
+      if (isOnline && client && client.connected) {
+        client.publish(prefix + "/get", "1");
+      }
+      return;
+    }
+
+    if (topic !== prefix + "/state") return;
+
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      console.warn("Bad state JSON", text);
+      return;
+    }
+
+    if (Array.isArray(data.leds) && data.leds.length === 4) {
+      state = data.leds.map(Boolean);
+      renderState();
+    }
+
+    if (typeof data.rssi === "number") metaRssi.textContent = data.rssi + " dBm";
+    if (typeof data.uptime === "number") metaUptime.textContent = formatUptime(data.uptime);
+    if (typeof data.fw === "string") metaFw.textContent = "v" + data.fw;
+    metaUpdated.textContent = new Date().toLocaleTimeString("ru-RU");
+    setDevice(true);
+  }
+
+  function publish(command) {
+    if (!client || !client.connected) {
+      toast("Нет связи с MQTT-брокером");
+      return false;
+    }
+    if (!deviceOnline) {
+      toast("ESP32 офлайн — команда не отправлена");
+      return false;
+    }
+    client.publish(prefix + "/set", JSON.stringify(command), { qos: 0 });
+    return true;
+  }
+
+  function toggle(i) {
+    const next = !state[i];
+    if (!publish({ led: i + 1, on: next })) return;
+    state[i] = next;
+    renderState();
+  }
+
+  function all(on) {
+    if (!publish({ all: on })) return;
+    state = state.map(() => on);
+    renderState();
+  }
+
+  function connect() {
+    if (typeof mqtt === "undefined") {
+      setBroker(false, "библиотека не загрузилась");
+      toast("Не удалось загрузить mqtt.js. Проверь интернет и обнови страницу.");
+      return;
+    }
+
+    if (client) {
+      try { client.end(true); } catch (e) { /* ignore */ }
+      client = null;
+    }
+
+    setBroker(false, "подключение…");
+    setDevice(false);
+
+    const clientId = "kqesp-web-" + Math.random().toString(16).slice(2, 10);
+    client = mqtt.connect(brokerUrl, {
+      clientId,
+      clean: true,
+      reconnectPeriod: 3000,
+      connectTimeout: 10000,
+      keepalive: 30
+    });
+
+    client.on("connect", () => {
+      setBroker(true, "подключён");
+      client.subscribe(prefix + "/state", { qos: 0 });
+      client.subscribe(prefix + "/online", { qos: 0 });
+      client.publish(prefix + "/get", "1");
+    });
+
+    client.on("reconnect", () => setBroker(false, "переподключение…"));
+    client.on("close", () => setBroker(false, "нет связи"));
+    client.on("offline", () => setBroker(false, "офлайн"));
+    client.on("error", (err) => {
+      console.error("MQTT error", err);
+      setBroker(false, "ошибка подключения");
+    });
+    client.on("message", onMessage);
+  }
+
+  document.getElementById("allOn").addEventListener("click", () => all(true));
+  document.getElementById("allOff").addEventListener("click", () => all(false));
+  document.getElementById("reconnectBtn").addEventListener("click", connect);
+
+  const brokerInput = document.getElementById("brokerInput");
+  const topicInput = document.getElementById("topicInput");
+  brokerInput.value = brokerUrl;
+  topicInput.value = prefix;
+
+  document.getElementById("saveSettings").addEventListener("click", () => {
+    const b = brokerInput.value.trim();
+    const p = topicInput.value.trim().replace(/^\/+|\/+$/g, "");
+    if (!/^wss?:\/\//i.test(b)) {
+      toast("URL брокера должен начинаться с ws:// или wss://");
+      return;
+    }
+    if (!p) {
+      toast("Укажи topic prefix");
+      return;
+    }
+    localStorage.setItem("kq-broker", b);
+    localStorage.setItem("kq-prefix", p);
+    location.reload();
+  });
+
+  document.getElementById("resetSettings").addEventListener("click", () => {
+    localStorage.removeItem("kq-broker");
+    localStorage.removeItem("kq-prefix");
+    location.reload();
+  });
+
+  // If the LWT never arrives, stop showing a stale "online" state.
+  setInterval(() => {
+    if (deviceOnline && lastStateAt && Date.now() - lastStateAt > 45000) {
+      setDevice(false);
+      metaUpdated.textContent = "нет данных";
+    }
+  }, 5000);
+
+  buildCards();
+  renderState();
+  updateButtons();
+  connect();
+})();
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@
 <!-- Плашки / Бейджи -->
 
 <p align="center">
-      <a href="https://github.com/kyuuriq197/kyuuriq-esp32"><img src="https://img.shields.io/badge/KQ%20ESP-v0.5.3-65d6a6?style=flat" alt="KQ ESP Badge"></a>
+      <a href="https://github.com/kyuuriq197/kyuuriq-esp32"><img src="https://img.shields.io/badge/KQ%20ESP-v0.6.0-65d6a6?style=flat" alt="KQ ESP Badge"></a>
       <a href="https://www.arduino.cc/"><img src="https://img.shields.io/badge/Arduino-ESP32-00979D?style=flat&logo=arduino" alt="Arduino Badge"></a>
       <a href="https://www.espressif.com/en/products/socs/esp32"><img src="https://img.shields.io/badge/ESP32-WROOM--32-E7352C?style=flat" alt="ESP32 Badge"></a>
       <a href="LICENSE"><img src="https://img.shields.io/badge/Control-Local-6f42c1?style=flat" alt="Local Control Badge"></a>
@@ -34,7 +34,7 @@
 <h2 align="center">Features</h2>
 
 <p align="center">
-      Wi-Fi · Local Web UI · Web Menu · Improv Wi-Fi Setup · AP Setup Portal · PWM · LED Modes · Preferences · Serial Console · OTA
+      Wi-Fi · Local Web UI · Web Menu · Improv Wi-Fi Setup · AP Setup Portal · PWM · LED Modes · 4-Channel LEDs · GitHub Pages Control · MQTT · Preferences · Serial Console · OTA
 </p>
 
 <p align="center">
@@ -58,6 +58,26 @@
 
 <p align="center">
       ESP32 → Wi-Fi → Local Web Interface
+</p>
+
+<!-- Remote LEDs -->
+
+<h2 align="center">Remote LED Control</h2>
+
+<p align="center">
+      <a href="https://kyuuriq197.github.io/kyuuriq-esp32/control/">
+            <img src="https://img.shields.io/badge/Open-LED%20Control-65d6a6?style=flat" alt="Open LED Control">
+      </a>
+</p>
+
+<p align="center">
+      Four LEDs on <b>GPIO 4, 13, 18 and 19</b>.<br>
+      GitHub Pages → secure MQTT (WSS) → ESP32 → LEDs.
+</p>
+
+<p align="center">
+      Wiring: GPIO → 220–330 Ω resistor → LED anode → LED cathode → GND.<br>
+      Local fallback: <code>http://&lt;device-ip&gt;/leds</code>
 </p>
 
 <!-- Flasher -->
@@ -123,6 +143,12 @@
       real credentials when uploaded to a public repository.
 </p>
 
+<p align="center">
+      The default remote-control setup uses the public HiveMQ broker.<br>
+      Anyone who knows the topic can switch the LEDs — use a private broker<br>
+      with a username and password for anything beyond a demo.
+</p>
+
 <!-- Лицензия -->
 
 <h2 align="center">License</h2>
@@ -151,12 +177,12 @@
 
 <p align="center">
       <b>Current</b><br>
-      Wi-Fi · Web UI · PWM · LED Modes · Preferences · Serial · OTA · USB Flasher · Modular Menu · Improv Wi-Fi
+      Wi-Fi · Web UI · PWM · LED Modes · 4-Channel LEDs · MQTT Remote · Preferences · Serial · OTA · USB Flasher · Modular Menu · Improv Wi-Fi
 </p>
 
 <p align="center">
       <b>Planned</b><br>
-      Sensors · External LEDs · OLED · SD Card · GPIO Control · More Hardware Modules · Automatic OTA
+      Sensors · OLED · SD Card · More Hardware Modules · Automatic OTA
 </p>
 
 <!-- Версия -->
@@ -164,7 +190,7 @@
 <h2 align="center">Version</h2>
 
 <p align="center">
-      <b>v0.5.3</b>
+      <b>v0.6.0</b>
 </p>
 
 <p align="center">
